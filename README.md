@@ -1,51 +1,51 @@
-# Gren Node Test Runner
+# Geng's Node test runner
 
-This package allows you to execute tests and output the results to the terminal.
-
-See [`gren-lang/test-runner-browser`](https://packages.gren-lang.org/package/gren-lang/test-runner-browser/version/latest/overview) if you want to run your tests in the browser.
-
-To define the actual tests, you'll need to use the [gren-lang/test](https://github.com/gren-lang/test) package.
+Run suites of tests written with the `test` package on Node, and write the
+results to the terminal. `geng test` uses it for a project whose runtime is
+`node`; a program can use it itself, as below.
 
 ## Quick start
 
-Initialize a gren program targeting node:
-
-```sh
-mkdir tests
-cd tests
-gren init --platform=node
-```
-
-Install the necessary packages:
-
-```sh
-gren package install gren-lang/test
-gren package install gren-lang/test-runner-node
-```
-
-Create a `src/Main.gren` with your tests:
-
-```elm
+```gren
 module Main exposing (main)
 
 import Expect
-import Test exposing (describe, test)
-import Test.Runner.Node exposing (Program, run)
+import Node
+import Task exposing (Task)
+import Test
+import Test.Runner.Node
 
-main : Program
+
+main : Task Never {}
 main =
-    run <|
-        describe "All tests"
-            [ test "Failing test" <| \_ ->
-                Expect.equal True False
-            ]
+    Node.getEnvironment
+        |> Task.andThen
+            (\env ->
+                Test.Runner.Node.run env
+                    [ Test.suite
+                        { name = "All tests"
+                        , setUpSuite = Test.noSuiteFixture
+                        , tearDownSuite = Test.noTearDown
+                        , setUp = Test.noFixture
+                        , tearDown = Test.noTearDown
+                        , tests =
+                            [ Test.pure "Failing test" <| \_ ->
+                                Expect.equal True False
+                            ]
+                        }
+                    ]
+            )
 ```
 
-Compile and run:
-
-```
-gren make src/Main.gren
-node app
+```sh
+geng make Main --output=app
+node app --help
 ```
 
-If you have any questions, please [reach out](https://gren-lang.org/community)!
+The program takes the runner's options and patterns: `--verbose`, `--list`,
+`--json`, `--junit-xml PATH`, `--seed N` and `--fuzz N`, then globs over the
+tests' qualified names. It exits 1 if a test failed or erred, and 2 if its
+arguments were wrong.
+
+`Test.Runner.Node.runWith` is for suites that need a permission, such as the
+file system's, or a set-up and tear-down around the whole run.
